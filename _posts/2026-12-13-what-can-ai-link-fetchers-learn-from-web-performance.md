@@ -82,7 +82,7 @@ When prompting an AI service to run these tests, I provided the following instru
 
 The tests that were run for this blog post were executed from a single location in the US in December 2026. The same tests were also executed in November and the findings were the same. However, as this field is rapidly changing, I’d expect client behavior to change over time as well.
 
-*AI Disclaimer: The testing harness was built by Claude based on my instructions and prompts over many weeks. The analysis and writing is mine. Beyond building the testing harness, AI was only used for spelling and grammar.*
+*AI Disclaimer: The testing harness was built by Claude based on my instructions and prompts over many weeks. The analysis and writing is mine. Beyond building the testing harness, AI was only used for spelling and grammar.  And the silly image above!*
 
 ## Services Tested and User-Agents Observed
 
