@@ -216,7 +216,7 @@ I specifically did not include a robots.txt and llms.txt fetch as part of the te
 
 Interestingly, Google’s Gemini service triggered a fetch for robots.txt from [Googlebot](https://developers.google.com/search/docs/crawling-indexing/googlebot), however Google’s AI Search did not. Also, while ChatGPT did not make a request for robots.txt during the test, its [OAI-SearchBot](https://developers.openai.com/api/docs/bots) crawler checked it a few hours later.
 
-None of the AI services requested llms.txt. This by itself isn’t surprising, since it’s a proposal with no standard behind it yet.  Across every AI service I tested, the file was not requested at all.  It’s possible that they might be read by crawlers outside of a user session, but I didn’t observe that occuring.
+Across every AI service I tested, none the llms.txt file was not requested at all. This by itself isn’t surprising, since it’s a proposal with no standard behind it yet. It’s also possible that it might be read by crawlers outside of a user session, but I didn’t observe that occurring.
 
 <div class="pc-table">
 <table>
@@ -417,12 +417,13 @@ To test this, the agents were asked to perform the following tests:
 During these tests, the following was observed:
 
 - All of the agents were able to fetch the response with a 3 second delay.
-- ChatGPT’s Web and Desktop services timed out at approximately 5.7 seconds, while the services using curl requests waited.
+- ChatGPT’s Web and Desktop services timed out at approximately 5.7 seconds, while the services using curl requests waited. This time out occured at the HTTP layer, since the connection went on to be reused for subsequent requests.
 - Claude’s Web and Desktop service timed out after 10 seconds, while the services using curl waited.
   - Claude Desktop timed out after 10 seconds on the slow response body, but retried the request and waited until it completed.
-- Gemini Web timed out at 7.4 seconds, while Antigravity’s curl client waited indefinitely.
+- Gemini Web timed out at 7.4 seconds, while Antigravity’s curl client waited.
 - Perplexity did not time out any of the requests.
 - DeepSeek timed out after 9.7s for the response header, and 5.3 seconds with a slow response body.
+
 
 
 <div class="pc-table">
@@ -456,9 +457,9 @@ A future test that might be interesting to run would be to make requests to mult
 
 ## Conclusion
 
-At a time when people are asking how they can optimize their websites for AI, I would counter that there are a few things AI clients can do to optimize for the modern web. Most modern web performance innovations have all stemmed from web developers having a better understanding of how clients fetched their content and the protocols utilized. Hopefully this sheds some light on how AI fetchers operate behind the scenes, and can kickstart some discussions on how they can optimize their fetches.
+At a time when people are asking how they can optimize their websites for AI, I would counter that there are a few things AI clients can do to optimize for the modern web. Many modern web performance innovations have stemmed from web developers gaining a better understanding of how clients fetched their content and the protocols utilized. Hopefully this sheds some light on how AI fetchers operate behind the scenes, and can kickstart some discussions on how they can optimize their fetches.
 
-Combing all the results from this test, a best in class AI fetcher would do the following:
+Combining all the results from this test, a best in class AI fetcher would do the following:
 
 - Identify themselves with a User-Agent and fetch a robots.txt file before making requests.
 - Leverage distributed architectures to enable fetches from locations close to the end user.
