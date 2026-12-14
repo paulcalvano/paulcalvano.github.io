@@ -118,7 +118,7 @@ The table below contains a list of the services tested as well as the User-Agent
 
 Some findings that stood out:
 
-- Agents from the same company’s services fetched differently depending on the interface and features. For example, both ChatGPT and Claude used their own web clients with their “chat” service.  Meanwhile their “work” services, Claude Code and ChatGPT Codex, used curl.
+- Agents from the same company’s services fetched differently depending on the interface and features. For example, both ChatGPT and Claude used their own web clients with their “chat” service.  Meanwhile their “work” services, Claude Code and ChatGPT Codex,  used curl (sometimes from the local machine, but also from their own infrastructure).
 - Gemini’s Web chat indicated that it was unable to access the URL containing the test instructions, but a request from `GoogleAgent-URLContext`  was made immediately. After the instructions were copy/pasted, Gemini completed the tests.
 - Perplexity indicated that it was unable to fetch test instructions due to blocks on the cloud provider's IP range. Pasting the instructions produced the same rejection. However, placing a popular CDN in front of the test harness was enough to unblock it. Perplexity then made requests to the original test harness links.
 - DeepSeek outright refused to follow the test instructions, at one point becoming philosophical about what a consensual testing harness is. It eventually claimed it was unable to fetch requests on behalf of users.  Despite this, when fed the URLs one at a time, it ran all the tests.
@@ -216,7 +216,7 @@ I specifically did not include a robots.txt and llms.txt fetch as part of the te
 
 Interestingly, Google’s Gemini service triggered a fetch for robots.txt from [Googlebot](https://developers.google.com/search/docs/crawling-indexing/googlebot), however Google’s AI Search did not. Also, while ChatGPT did not make a request for robots.txt during the test, its [OAI-SearchBot](https://developers.openai.com/api/docs/bots) crawler checked it a few hours later.
 
-None of the AI services requested llms.txt.
+None of the AI services requested llms.txt. This by itself isn’t surprising, since it’s a proposal with no standard behind it yet.  Across every AI service I tested, the file was not requested at all.  It’s possible that they might be read by crawlers outside of a user session, but I didn’t observe that occuring.
 
 <div class="pc-table">
 <table>
