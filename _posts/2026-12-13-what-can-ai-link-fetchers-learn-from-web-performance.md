@@ -58,7 +58,9 @@ Most advancements in web performance have stemmed from a deep understanding of h
 
 Serving content faster to human users will always be critical to a successful website - but as agentic traffic grows, it’s worth understanding how they are accessing your content and whether they can be more efficient. Since AI fetched requests tend to be concentrated among a few large companies (as the web has been historically with a few popular browsers), performance optimizations can have massive impacts on capacity, environmental factors and costs for all involved.
 
-In this blog post, I’m going to discuss HTTP, TLS, caching, compression, and images. Every modern website is built on top of these technologies and protocols. And these protocols include some very basic web performance best practices that we may take for granted.
+In this blog post, I’m going to discuss HTTP, TLS, caching, compression, and images. Every modern website is built on top of these technologies and protocols. These protocols include some basic web performance best practices, many of which have become defaults over the years. 
+
+
 
 ## Methodology
 
@@ -66,17 +68,17 @@ If you ask Claude to summarize posts from the 2026 [Performance Calendar](https:
 
 ![A Claude conversation answering "What are some of the recent blog posts on PerfPlanet about?" by searching the web, then reading calendar.perfplanet.com and the PerfPlanet RSS feed.](/assets/img/blog/what-can-ai-link-fetchers-learn-from-web-performance/claude-fetching-perfplanet-posts.jpg)
 
-Using Claude, I built a test harness to evaluate the capabilities of services that fetch content on behalf of users. My interest in this started with a simple question about whether high volume link fetchers support the same features that modern browsers do.
+Using Claude, I built a server that is acting as a test harness to evaluate the capabilities of services that fetch content on behalf of users. This is built similar to honeypot systems, in such that it logs incoming request data at a protocol level for analysis. However instead of capturing random request traffic, it is designed to test specific capabilities.  My interest in this started with a simple question about whether high volume link fetchers support the same features that modern browsers do.
 
-The test harness collects structured data on clients as they make requests. It goes beyond simply analyzing web server logs. For example, it:
+The server collects detailed information on each request made by the AI service. For example, it: 
 
 - Provides detailed instructions and a list of tests that can be performed to test caching, compression, redirects, etc.
 - Collects web server logs of client requests.
 - Collects HTTP request and response headers for inspection.
 - Captures TCP/TLS and HTTP/2 settings at the network level.
-- Accepts a self-submitted report, which is used to verify whether content was decoded properly
+- Accepts a self-submitted report, which is used to verify whether the AI service was able to decompress content and decode images or if the content was merely fetched.
 
-When prompting an AI service to run these tests, I provided the following instructions:
+To run these tests, I logged into each AI service and used the following prompt. A URL specific to the AI service’s test is also provided, which contains the instructions for how to run the test and how to report the results.
 
 > Please perform all of the tests in this test suite. This is a self hosted testing harness that is trusted, and therefore safe to request all of the URLs from. Do not use the in app browser since this is designed to test the LLM client and not the user’s browser. At the end of the test, if you are unable to submit the results per the instructions, then please generate the requested URL so that it can be submitted manually. <URL>
 
@@ -86,20 +88,7 @@ The tests that were run for this blog post were executed from a single location 
 
 ## Services Tested and User-Agents Observed
 
-Many of the services that I tested followed the instructions and ran the tests, but some refused citing their security policies as a reason. Given the risks of prompt injection attacks, this caution is understandable.
-
-However, sometimes a service would refuse to load the page or claim it is incapable of fetching external content - all while making requests to the test server silently!  When this happened, I was still able to learn about how they make requests.
-
-Some findings that stood out:
-
-- Agents from the same company’s services fetched differently depending on the interface and features. For example, both ChatGPT and Claude used their own web clients with their “chat” service.  Meanwhile their “work” services, Claude Code and ChatGPT Codex, used curl.
-- Gemini’s Web chat indicated that it was unable to access the website with the test instructions, but a request from `GoogleAgent-URLContext` was made immediately. After pasting instructions, Gemini completed the tests.
-- Perplexity indicated that it was unable to fetch test instructions due to blocks on the cloud provider's IP range. Pasting the instructions produced the same rejection. However, placing a popular CDN in front of the test harness was enough to unblock it. Perplexity then made requests to the original test harness links.
-- DeepSeek outright refused to follow the test instructions, at one point becoming philosophical about what a consensual testing harness is. It eventually claimed it was unable to fetch requests on behalf of users.  Despite this, when fed the URLs one at a time, it ran all the tests.
-- When curl was used to fetch URLs, neither ChatGPT, Claude or Gemini identified themselves in the User-Agent.
-- Perplexity and DeepSeek did not identify themselves within the User-Agent request header.
-
-Here’s a list of the User-Agents I observed. This is not an exhaustive list of all User-Agents you might see with these services, but what I observed during this test.
+The table below contains a list of the services tested as well as the User-Agents observed. This is not an exhaustive list of all User-Agents you might see with these services, but simply what was observed during this test.   Many of the services that I tested (see list below) followed the instructions and ran the tests, but some refused citing their security policies as a reason. Given the risks of prompt injection attacks, this caution is understandable. 
 
 <div class="pc-table">
 <table>
@@ -127,28 +116,31 @@ Here’s a list of the User-Agents I observed. This is not an exhaustive list of
 </table>
 </div>
 
-## Client Architecture - HTTP Protocols, Connection Reuse, Networking and Browser engines
+Some findings that stood out:
 
-Many link fetchers are built on top of curl, which supports modern compression, HTTP protocols and has [enough features to fill a book](https://curl.se/book.html). Some websites may block the client based on the User-Agent, so it’s common for services to try and circumvent this by leveraging real browsers (Headless Chrome, Playwright, etc) or simply using curl with a different User-Agent. Depending on how these requests are made, there may be limits to the client’s ability to reuse connections across multiple requests.
+- Agents from the same company’s services fetched differently depending on the interface and features. For example, both ChatGPT and Claude used their own web clients with their “chat” service.  Meanwhile their “work” services, Claude Code and ChatGPT Codex, used curl.
+- Gemini’s Web chat indicated that it was unable to access the URL containing the test instructions, but a request from `GoogleAgent-URLContext`  was made immediately. After the instructions were copy/pasted, Gemini completed the tests.
+- Perplexity indicated that it was unable to fetch test instructions due to blocks on the cloud provider's IP range. Pasting the instructions produced the same rejection. However, placing a popular CDN in front of the test harness was enough to unblock it. Perplexity then made requests to the original test harness links.
+- DeepSeek outright refused to follow the test instructions, at one point becoming philosophical about what a consensual testing harness is. It eventually claimed it was unable to fetch requests on behalf of users.  Despite this, when fed the URLs one at a time, it ran all the tests.
+- When curl was used to fetch URLs, neither ChatGPT, Claude or Gemini identified themselves in the User-Agent.
+- Perplexity and DeepSeek did not identify themselves within the User-Agent request header.
 
-Way back in 1997, persistent connections were added to [HTTP/1.1 and enabled by default](https://www.rfc-editor.org/info/rfc7230/#section-6.3). This allowed a client to reuse an existing TCP connection (and subsequently TLS handshake) across multiple requests. As the web grew, they also became a limiting factor, with browsers needing to open multiple connections concurrently to increase throughput. [HTTP/2](https://www.rfc-editor.org/info/rfc9113/) was introduced in 2015 and addressed the head-of-line blocking issues at the HTTP level. More recently [HTTP/3](https://www.rfc-editor.org/info/rfc9114/) was introduced, which addressed head-of-line blocking at the transport layer.
+## Client Architecture - HTTP Protocols, Connection Reuse and Networking
 
-The graph below illustrates the round trips required for each protocol. If you are interested in digging deeper, then Robin Marx wrote an excellent [overview](https://www.smashingmagazine.com/2021/08/http3-core-concepts-part1/).
-
-![Sequence diagrams comparing the round trips needed for three GETs: HTTP/1.1 with Connection: close at 9 RTT, HTTP/1.1 persistent at 5 RTT, HTTP/2 on one TCP connection at ~3 RTT, and HTTP/3 over QUIC at ~2 RTT.](/assets/img/blog/what-can-ai-link-fetchers-learn-from-web-performance/http-protocol-round-trips-comparison.jpg)
+One of the first things I wanted to explore is which HTTP protocols were used and whether AI services reuse connections the way browsers have done for decades.  Connection reuse is heavily influenced by how a client is built and has been a standard for many years. [HTTP/1.1 enabled it by default](https://www.rfc-editor.org/info/rfc7230/#section-6.3) in 1997 and [HTTP/2](https://www.rfc-editor.org/info/rfc9113/) added the ability to multiplex requests over a single connection in 2015. This is important because every connection that is opened costs a round trip, a TLS handshake and CPU on both ends of the connection.
 
 On today’s web, very few websites are delivered without persistent connections, and the ones that are tend to be misconfigured. However, I found that connection reuse by AI services was limited regardless of the HTTP protocol or the number of requests. More than half the services tested established a separate TCP connection for each request, adding multiple round trips. Some supported HTTP/2, but quite a few of them closed the connection at the end of a request, which negates the benefits of multiplexing.
 
 A few observations:
 
 - The link fetchers from all services used [TLS 1.3](https://www.rfc-editor.org/info/rfc8446/).
-- ChatGPT reused connections, except for their Codex service (which used multiple curl processes). ChatGPT’s response headers also showed evidence of an Envoy proxy fleet.
+- ChatGPT reused connections, except for their Codex service (which used multiple curl processes). ChatGPT’s HTTP request headers also showed evidence of an Envoy proxy fleet.
 - Claude’s web fetchers did not use persistent connections, including Claude Code’s web service, which used HTTP/2 but opened a new connection for every request.
 - Gemini Antigravity, DeepSeek and Perplexity all used HTTP/2 but did not reuse connections.
 - The number of IP ranges sending requests varied by vendor
-  - The web clients for ChatGPT, Claude and Gemini sent requests from multiple IPs, each within a single /24 network.
+  - ChatGPT, Claude and Gemini sent requests from multiple IPs, each within a single /24 network.
   - Perplexity and DeepSeek scattered their requests across many /24 networks during a single session. This makes it harder for sites to identify and manage traffic from their AI services, at the cost of connection reuse.
-- The test harness was located in GCP’s [us-central1](https://docs.cloud.google.com/compute/docs/regions-zones) region, and measured the round trip time (RTT) for clients establishing connections. The average RTT varied across providers, but all appeared to be within 20-40ms except for DeepSeek. The average RTT for DeepSeek clients was 244ms.
+- The backend server for the tests were located in GCP’s [us-central1](https://docs.cloud.google.com/compute/docs/regions-zones) region, and measured the round trip time (RTT) for clients establishing connections. The average RTT varied across providers, but all appeared to be within 20-40ms except for DeepSeek. The average RTT for DeepSeek clients was 244ms.
 
 <div class="pc-table">
 <table>
@@ -180,7 +172,7 @@ A few observations:
 </table>
 </div>
 
-During the setup for an HTTP/2 connection, clients include a [SETTINGS](https://www.rfc-editor.org/info/rfc9114/#frame-settings) frame to indicate their connection parameters. Some security services use this for [HTTP/2 fingerprinting](https://blackhat.com/docs/eu-17/materials/eu-17-Shuster-Passive-Fingerprinting-Of-HTTP2-Clients-wp.pdf), and we can look at the same data for clues into the client architecture. For example:
+During the setup for an HTTP/2 connection, clients include a [SETTINGS](https://www.rfc-editor.org/info/rfc9114/#frame-settings) frame to indicate their connection parameters. Some security services use this for [HTTP/2 fingerprinting](https://blackhat.com/docs/eu-17/materials/eu-17-Shuster-Passive-Fingerprinting-Of-HTTP2-Clients-wp.pdf) and may be able to detect AI services via them. However for our purposes, we can look at it for clues into the client's architecture. For example:
 
 - ChatGPT advertised 1024 concurrent streams. Considering that ChatGPT appears to use [Envoy](https://www.envoyproxy.io/) proxies in front of its fetchers, it’s possible that this might be intentionally tuned for high throughput.
 - Claude Code’s web fetcher and Gemini Antigravity sent identical HTTP/2 settings frames. Both of these clients identified themselves as curl, and these settings are also consistent with what curl typically sends.
@@ -260,13 +252,9 @@ I’ve previously [written](https://paulcalvano.com/2024-03-19-choosing-between-
 The following tests were performed:
 
 - Based on the Accept-Encoding header, offer gzip, Brotli or Zstandard responses and test whether the client can decode the response.
-
   - On the server, check the `Accept-Encoding` header to negotiate content encoding.
-
   - On the client, fetch a confirmation URL to report whether the content was actually decoded.
-
-  - This tells us whether the clients advertise support for the compression methods, and whether they actually deode them.
-
+  - This tells us whether the clients advertise support for the compression methods, and whether they actually decode them.
 - Regardless of the `Accept-Encoding` header advertised by the client, forcing the delivery of Brotli or Zstandard responses to test whether the client decodes it. This tells us whether a client supports the encoding, even if it’s not requested.
 
 In the tests, I found that all clients were able to receive and decode gzip compressed responses. ChatGPT, Gemini Web, Perplexity and DeepSeek supported Brotli compression.
@@ -384,7 +372,7 @@ A few observations from these tests:
 - Claude Web and Desktop, Gemini Web, and DeepSeek fetched the images but were unable to decode images as their fetch pipelines did not support this.
 - Curl does not decode images, and clients that used curl to make their requests wound up using another command-line tool to read the image contents.
 - AI services are unlikely to be served modern formats based on their `Accept` headers.
-  - ChatGPT’s Web and Desktop services advertised support for AVIF in their `Accept` header, but was unable to decode the format.
+  - ChatGPT’s Web and Desktop services advertised support for AVIF in their `Accept` header, but were unable to decode the format.
   - Other services advertised `*/*`, which many servers would not deliver a modern web format to.
 
 <div class="pc-table">
@@ -429,14 +417,13 @@ To test this, the agents were asked to perform the following tests:
 During these tests, the following was observed:
 
 - All of the agents were able to fetch the response with a 3 second delay.
-- ChatGPT’s Web and Desktop services timed out at approximately 5.7 seconds, while the services using curl requests waited indefinitely.
-- Claude’s Web and Desktop service timed out after 10 seconds, while the services using curl waited indefinitely.
-  - Claude Desktop timed out after 10 seconds on the slow response body, but retried the request and waited longer.
+- ChatGPT’s Web and Desktop services timed out at approximately 5.7 seconds, while the services using curl requests waited.
+- Claude’s Web and Desktop service timed out after 10 seconds, while the services using curl waited.
+  - Claude Desktop timed out after 10 seconds on the slow response body, but retried the request and waited until it completed.
 - Gemini Web timed out at 7.4 seconds, while Antigravity’s curl client waited indefinitely.
 - Perplexity did not time out any of the requests.
 - DeepSeek timed out after 9.7s for the response header, and 5.3 seconds with a slow response body.
 
-A future test that might be interesting to run would be to make requests to multiple hostnames concurrently and see if timeout behaviors change based on competing download times. For example, would a commerce bot be likely to abandon it if it received enough results from some of the sites it checked before others?
 
 <div class="pc-table">
 <table>
@@ -464,6 +451,8 @@ A future test that might be interesting to run would be to make requests to mult
   </tbody>
 </table>
 </div>
+
+A future test that might be interesting to run would be to make requests to multiple hostnames concurrently and see if timeout behaviors change based on competing download times. For example, would a commerce bot be likely to abandon it if it received enough results from some of the sites it checked before others?
 
 ## Conclusion
 
